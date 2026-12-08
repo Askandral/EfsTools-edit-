@@ -9,6 +9,7 @@ jobs:
     runs-on: windows-latest
 
     strategy:
+      fail-fast: false
       matrix:
         rid: [win-x64, win-x86]
 
@@ -25,17 +26,31 @@ jobs:
         shell: pwsh
         run: |
           $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
-          if (-not $zip) { throw "Source ZIP not found" }
+
+          if (-not $zip) {
+              throw "Source ZIP not found"
+          }
+
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath "source" -Force
 
+      - name: Verify project
+        shell: pwsh
+        run: |
+          $project = "source/EfsTools/EfsTools.csproj"
+
+          if (-not (Test-Path $project)) {
+              throw "EfsTools.csproj was not found"
+          }
+
       - name: Restore
-        run: dotnet restore source/EfsTools/EfsTools.csproj -r ${{ matrix.rid }}
+        run: dotnet restore source/EfsTools/EfsTools.csproj -p:TargetFramework=net8.0 -r ${{ matrix.rid }}
 
       - name: Publish
-        run: dotnet publish source/EfsTools/EfsTools.csproj -c Release -r ${{ matrix.rid }} --self-contained false -o artifacts/${{ matrix.rid }}
+        run: dotnet publish source/EfsTools/EfsTools.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained false -o artifacts/${{ matrix.rid }}
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: EfsTools-${{ matrix.rid }}
           path: artifacts/${{ matrix.rid }}/
+          if-no-files-found: error
