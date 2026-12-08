@@ -1,0 +1,41 @@
+
+name: Build EfsTools
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    strategy:
+      matrix:
+        rid: [win-x64, win-x86]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Extract source ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Source ZIP not found" }
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath "source" -Force
+
+      - name: Restore
+        run: dotnet restore source/EfsTools/EfsTools.csproj -r ${{ matrix.rid }}
+
+      - name: Publish
+        run: dotnet publish source/EfsTools/EfsTools.csproj -c Release -r ${{ matrix.rid }} --self-contained false -o artifacts/${{ matrix.rid }}
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: EfsTools-${{ matrix.rid }}
+          path: artifacts/${{ matrix.rid }}/
